@@ -1,0 +1,2740 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <title>505连接代理</title>
+  <script src="https://cdn.jsdelivr.net/npm/d3@7.9.0/dist/d3.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+  <style>
+    :root {
+      --font-sans: "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+      --ease-spring: cubic-bezier(0.22, 1, 0.36, 1);
+
+      /* Light theme: FlClash cool slate-gray + Material You blue (minimal green) */
+      --bg-outer: #E2E7EE;
+      --bg-app: #F2F4F7;
+      --bg-surface: #FFFFFF;
+      --bg-surface-2: #EAEFF5;
+      --bg-surface-3: #DDE4EC;
+      --bg-map: #E6ECF3;
+      --map-sphere: #DCE5EF;
+      --map-land: #C4D0DD;
+      --map-land-stroke: #A9B8C9;
+      --map-grid: rgba(15, 23, 42, 0.06);
+      --map-badge-bg: rgba(255, 255, 255, 0.88);
+      --map-badge-border: rgba(15, 23, 42, 0.08);
+      --border: rgba(15, 23, 42, 0.08);
+      --border-strong: rgba(15, 23, 42, 0.14);
+      --text-primary: #0F172A;
+      --text-secondary: #475569;
+      --text-tertiary: #7C8B9E;
+
+      /* Primary FlClash Blue */
+      --accent: #2563EB;
+      --accent-soft: rgba(37, 99, 235, 0.11);
+      --accent-glow: rgba(37, 99, 235, 0.25);
+      --accent-text: #1D4ED8;
+      --accent-fg: #FFFFFF;
+      --accent-2: #38BDF8;
+
+      /* Minimal semantic green strictly for good latency / online dot */
+      --good: #16A34A;
+      --good-soft: rgba(22, 163, 74, 0.11);
+      --good-text: #15803D;
+
+      --warn: #D97706;
+      --warn-soft: rgba(217, 119, 6, 0.12);
+      --warn-text: #92400E;
+
+      --danger: #DC2626;
+      --danger-soft: rgba(220, 38, 38, 0.11);
+      --danger-text: #B91C1C;
+
+      --power-off-bg: #FFFFFF;
+      --power-off-ring: #CBD5E1;
+      --power-off-icon: #64748B;
+
+      --shadow-card: 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-frame: 0 24px 64px rgba(15, 23, 42, 0.14);
+      --toggle-track: #CBD5E1;
+      --toggle-thumb: #FFFFFF;
+    }
+
+    :root[data-theme="dark"] {
+      /* Dark theme: FlClash black-gray-blue (minimal green) */
+      --bg-outer: #06080B;
+      --bg-app: #0D1117;
+      --bg-surface: #161B22;
+      --bg-surface-2: #1C232D;
+      --bg-surface-3: #242C38;
+      --bg-map: #10151C;
+      --map-sphere: #131922;
+      --map-land: #263140;
+      --map-land-stroke: #374559;
+      --map-grid: rgba(148, 163, 184, 0.08);
+      --map-badge-bg: rgba(13, 17, 23, 0.86);
+      --map-badge-border: rgba(255, 255, 255, 0.1);
+      --border: rgba(255, 255, 255, 0.065);
+      --border-strong: rgba(255, 255, 255, 0.13);
+      --text-primary: #E6EDF3;
+      --text-secondary: #8B98A9;
+      --text-tertiary: #5C6877;
+
+      /* Primary FlClash Blue */
+      --accent: #3B82F6;
+      --accent-soft: rgba(59, 130, 246, 0.15);
+      --accent-glow: rgba(59, 130, 246, 0.34);
+      --accent-text: #60A5FA;
+      --accent-fg: #FFFFFF;
+      --accent-2: #38BDF8;
+
+      /* Minimal semantic green strictly for good latency / online dot */
+      --good: #22C55E;
+      --good-soft: rgba(34, 197, 94, 0.13);
+      --good-text: #4ADE80;
+
+      --warn: #F59E0B;
+      --warn-soft: rgba(245, 158, 11, 0.14);
+      --warn-text: #FBBF24;
+
+      --danger: #EF4444;
+      --danger-soft: rgba(239, 68, 68, 0.14);
+      --danger-text: #F87171;
+
+      --power-off-bg: #1A212B;
+      --power-off-ring: #2B3646;
+      --power-off-icon: #8B98A9;
+
+      --shadow-card: 0 2px 8px rgba(0, 0, 0, 0.28);
+      --shadow-frame: 0 28px 80px rgba(0, 0, 0, 0.72);
+      --toggle-track: #2B3544;
+      --toggle-thumb: #D1D9E2;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      font-family: var(--font-sans);
+      background: var(--bg-outer);
+      color: var(--text-primary);
+      overflow: hidden;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    body {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Mobile App Shell */
+    .phone-shell {
+      position: relative;
+      width: 100%;
+      height: 100dvh;
+      background: var(--bg-app);
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+    }
+
+    @media (min-width: 480px) {
+      .phone-shell {
+        width: 404px;
+        height: min(868px, 94dvh);
+        border-radius: 36px;
+        border: 1px solid var(--border-strong);
+        box-shadow: var(--shadow-frame);
+      }
+    }
+
+    /* Multi-level Views (Level 1: Dashboard -> Level 2: Settings -> Level 3: Subpages) */
+    .view {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      background: var(--bg-app);
+      transition: transform 0.32s var(--ease-spring), opacity 0.26s ease;
+      will-change: transform;
+    }
+
+    .view-dashboard {
+      z-index: 1;
+      transform: translateX(0);
+      opacity: 1;
+    }
+
+    .view-dashboard.is-pushed {
+      transform: translateX(-22%);
+      opacity: 0.42;
+      pointer-events: none;
+    }
+
+    .view-settings {
+      z-index: 10;
+      transform: translateX(100%);
+      pointer-events: none;
+    }
+
+    .view-settings.is-open {
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    .view-settings.is-pushed {
+      transform: translateX(-22%);
+      opacity: 0.42;
+      pointer-events: none;
+    }
+
+    .view-sub {
+      z-index: 20;
+      transform: translateX(100%);
+      pointer-events: none;
+    }
+
+    .view-sub.is-open {
+      transform: translateX(0);
+      pointer-events: auto;
+    }
+
+    /* Top App Bar */
+    .topbar {
+      height: 52px;
+      padding: 0 14px;
+      padding-top: env(safe-area-inset-top);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-shrink: 0;
+      border-bottom: 1px solid var(--border);
+      background: var(--bg-app);
+    }
+
+    .brand {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-width: 0;
+      padding-left: 4px;
+    }
+
+    .brand-title {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    .status-dot {
+      width: 7px;
+      height: 7px;
+      border-radius: 999px;
+      background: var(--text-tertiary);
+      transition: background 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .status-dot.connecting {
+      background: var(--warn);
+      box-shadow: 0 0 0 3.5px var(--warn-soft);
+      animation: dotPulse 1.1s ease-in-out infinite;
+    }
+
+    .status-dot.connected {
+      background: var(--good);
+      box-shadow: 0 0 0 3.5px var(--good-soft);
+    }
+
+    @keyframes dotPulse {
+      0%, 100% { opacity: 1; transform: scale(1); }
+      50% { opacity: 0.45; transform: scale(0.86); }
+    }
+
+    .brand-node-icon {
+      width: 17px;
+      height: 17px;
+      color: var(--text-tertiary);
+      transition: color 0.25s ease;
+      flex-shrink: 0;
+    }
+
+    .brand-node-icon.connected { color: var(--accent); }
+    .brand-node-icon.connecting { color: var(--warn); }
+
+    .icon-btn {
+      width: 36px;
+      height: 36px;
+      border: none;
+      border-radius: 11px;
+      background: transparent;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease, transform 0.12s ease;
+      flex-shrink: 0;
+    }
+
+    .icon-btn:hover {
+      background: var(--bg-surface-2);
+      color: var(--text-primary);
+    }
+
+    .icon-btn:active { transform: scale(0.92); }
+
+    .icon-btn.accent {
+      color: var(--accent-text);
+    }
+
+    .header-left {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+
+    .header-title {
+      font-size: 17px;
+      font-weight: 650;
+      letter-spacing: -0.015em;
+    }
+
+    /* Dashboard Body */
+    .dashboard-body {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 8px 12px calc(10px + env(safe-area-inset-bottom));
+      overflow: hidden;
+    }
+
+    .dashboard-body::-webkit-scrollbar { display: none; }
+
+    /* Cards */
+    .card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      box-shadow: var(--shadow-card);
+    }
+
+    /* Zone 1: Full World Map Card (Strictly centered at 120°E / UTC+8) */
+    .map-card {
+      position: relative;
+      height: 146px;
+      overflow: hidden;
+      background: var(--bg-map);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      flex-shrink: 0;
+    }
+
+    .map-card svg {
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+
+    .map-overlay-bottom {
+      position: absolute;
+      right: 8px;
+      bottom: 7px;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      pointer-events: none;
+    }
+
+    .map-chip {
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.01em;
+      padding: 2.5px 7px;
+      border-radius: 6px;
+      background: var(--map-badge-bg);
+      border: 1px solid var(--map-badge-border);
+      color: var(--text-secondary);
+      backdrop-filter: blur(8px);
+      -webkit-backdrop-filter: blur(8px);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .map-chip .ping-val {
+      color: var(--good-text);
+      font-weight: 700;
+    }
+
+    .map-chip .ping-val.fair { color: var(--warn-text); }
+    .map-chip .ping-val.bad { color: var(--danger-text); }
+    .map-chip .ping-val.off { color: var(--text-tertiary); }
+
+    /* Map animations */
+    .map-arc-glow {
+      fill: none;
+      stroke: var(--accent);
+      stroke-width: 4.5;
+      stroke-linecap: round;
+      opacity: 0;
+      filter: blur(3px);
+      transition: opacity 0.35s ease;
+    }
+
+    .map-arc-line {
+      fill: none;
+      stroke-width: 2;
+      stroke-linecap: round;
+      transition: stroke-dashoffset 0.6s var(--ease-spring), opacity 0.3s ease;
+    }
+
+    .map-arc-preview {
+      fill: none;
+      stroke: var(--warn);
+      stroke-width: 1.4;
+      stroke-dasharray: 4 4;
+      opacity: 0;
+      transition: opacity 0.25s ease;
+    }
+
+    .map-pulse {
+      transform-box: fill-box;
+      transform-origin: center;
+    }
+
+    .is-connected .map-pulse {
+      animation: nodePing 2.2s ease-out infinite;
+    }
+
+    .is-connecting .map-pulse-local {
+      animation: nodePing 1.1s ease-out infinite;
+    }
+
+    @keyframes nodePing {
+      0% { transform: scale(1); opacity: 0.72; }
+      100% { transform: scale(3.2); opacity: 0; }
+    }
+
+    /* Zone 2: Play/Pause Control (slides right while timer reveals on left) & Node Switcher */
+    .control-zone {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 4px 0 2px;
+      gap: 8px;
+      flex-shrink: 0;
+    }
+
+    .conn-state {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-tertiary);
+      transition: color 0.2s ease;
+      line-height: 1;
+    }
+
+    .conn-state.connecting { color: var(--warn-text); }
+    .conn-state.connected { color: var(--accent-text); }
+
+    .power-stage {
+      position: relative;
+      width: 248px;
+      height: 76px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 999px;
+      transition: background 0.42s var(--ease-spring), border-color 0.42s var(--ease-spring), box-shadow 0.42s var(--ease-spring);
+      border: 1px solid transparent;
+    }
+
+    .power-stage.connected,
+    .power-stage.connecting {
+      background: var(--bg-surface);
+      border-color: var(--border-strong);
+      box-shadow: var(--shadow-card);
+    }
+
+    .session-timer {
+      position: absolute;
+      left: 26px;
+      font-size: 24px;
+      font-weight: 700;
+      color: var(--text-primary);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.04em;
+      opacity: 0;
+      transform: translateX(18px) scale(0.92);
+      pointer-events: none;
+      transition: opacity 0.36s ease, transform 0.48s var(--ease-spring), color 0.25s ease;
+    }
+
+    .power-stage.connecting .session-timer {
+      opacity: 0.65;
+      transform: translateX(0) scale(1);
+      color: var(--text-secondary);
+    }
+
+    .power-stage.connected .session-timer {
+      opacity: 1;
+      transform: translateX(0) scale(1);
+      color: var(--text-primary);
+    }
+
+    .power-mover {
+      position: relative;
+      width: 64px;
+      height: 64px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translateX(0);
+      transition: transform 0.52s var(--ease-spring);
+      will-change: transform;
+    }
+
+    .power-stage.connecting .power-mover,
+    .power-stage.connected .power-mover {
+      transform: translateX(84px);
+    }
+
+    .power-aura {
+      position: absolute;
+      inset: -6px;
+      border-radius: 999px;
+      background: radial-gradient(circle, var(--accent-glow) 0%, transparent 72%);
+      opacity: 0.45;
+      transform: scale(0.96);
+      transition: opacity 0.35s ease, transform 0.35s var(--ease-spring);
+      pointer-events: none;
+    }
+
+    .power-aura.connected {
+      opacity: 0.9;
+      transform: scale(1.16);
+      animation: auraBreath 2.8s ease-in-out infinite;
+    }
+
+    .power-aura.connecting {
+      background: radial-gradient(circle, var(--warn-soft) 0%, transparent 72%);
+      opacity: 0.95;
+      transform: scale(1.08);
+    }
+
+    @keyframes auraBreath {
+      0%, 100% { transform: scale(1.1); opacity: 0.72; }
+      50% { transform: scale(1.22); opacity: 0.95; }
+    }
+
+    .power-spinner {
+      position: absolute;
+      inset: -4px;
+      border-radius: 999px;
+      border: 2.5px solid transparent;
+      border-top-color: var(--warn);
+      border-right-color: var(--warn);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+
+    .power-spinner.active {
+      opacity: 1;
+      animation: spin 0.85s linear infinite;
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .power-btn {
+      position: relative;
+      z-index: 2;
+      width: 60px;
+      height: 60px;
+      border-radius: 999px;
+      border: none;
+      background: linear-gradient(150deg, #4F94FF 0%, var(--accent) 100%);
+      color: #FFFFFF;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      box-shadow: 0 6px 18px var(--accent-glow);
+      transition: transform 0.16s var(--ease-spring), box-shadow 0.28s ease, background 0.28s ease;
+    }
+
+    .power-btn:active { transform: scale(0.92); }
+
+    .power-btn.connecting {
+      box-shadow: 0 0 0 4px var(--warn-soft), 0 6px 16px rgba(245, 158, 11, 0.22);
+    }
+
+    .power-btn.connected {
+      box-shadow: 0 0 0 4px var(--accent-soft), 0 8px 22px var(--accent-glow);
+    }
+
+    .icon-play,
+    .icon-pause {
+      position: absolute;
+      transition: opacity 0.28s ease, transform 0.42s var(--ease-spring);
+    }
+
+    .icon-play {
+      opacity: 1;
+      transform: scale(1) rotate(0deg) translateX(1.5px);
+    }
+
+    .icon-pause {
+      opacity: 0;
+      transform: scale(0.55) rotate(-22deg);
+    }
+
+    .power-btn.connected .icon-play {
+      opacity: 0;
+      transform: scale(0.55) rotate(22deg) translateX(1.5px);
+    }
+
+    .power-btn.connected .icon-pause {
+      opacity: 1;
+      transform: scale(1) rotate(0deg);
+    }
+
+    /* Compact Node Selector Pill */
+    .node-pill {
+      width: 100%;
+      max-width: 320px;
+      height: 39px;
+      padding: 0 13px;
+      border-radius: 999px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      box-shadow: var(--shadow-card);
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+
+    .node-pill:hover { background: var(--bg-surface-2); }
+    .node-pill:active { transform: scale(0.98); }
+
+    .node-flag { font-size: 15px; line-height: 1; flex-shrink: 0; }
+
+    .node-name {
+      flex: 1;
+      text-align: left;
+      font-size: 13px;
+      font-weight: 600;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .latency-badge {
+      font-size: 10.5px;
+      font-weight: 700;
+      padding: 2.5px 7.5px;
+      border-radius: 999px;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    /* Minimal green strictly on good latency */
+    .lat-good { background: var(--good-soft); color: var(--good-text); }
+    .lat-fair { background: var(--warn-soft); color: var(--warn-text); }
+    .lat-bad { background: var(--danger-soft); color: var(--danger-text); }
+    .lat-off { background: var(--bg-surface-3); color: var(--text-tertiary); }
+
+    .node-chevron { color: var(--text-tertiary); flex-shrink: 0; }
+
+    /* Zone 3: Usage & Traffic Stats Card */
+    .stats-card {
+      padding: 9px 13px;
+      flex-shrink: 0;
+    }
+
+    .speed-row {
+      display: flex;
+      align-items: baseline;
+      gap: 20px;
+      margin-bottom: 6px;
+    }
+
+    .speed-item {
+      display: flex;
+      align-items: baseline;
+      gap: 4px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .speed-arrow-down { color: var(--accent-text); font-size: 13px; font-weight: 700; }
+    .speed-arrow-up { color: var(--accent-2); font-size: 13px; font-weight: 700; }
+
+    .speed-num {
+      font-size: 18px;
+      font-weight: 700;
+      letter-spacing: -0.02em;
+      color: var(--text-primary);
+    }
+
+    .speed-unit { font-size: 11px; font-weight: 600; color: var(--text-secondary); }
+
+    .usage-meta {
+      display: flex;
+      justify-content: space-between;
+      font-size: 11px;
+      color: var(--text-secondary);
+      margin-bottom: 5px;
+      font-variant-numeric: tabular-nums;
+    }
+
+    .usage-meta strong { color: var(--text-primary); font-weight: 600; }
+
+    .progress-track {
+      height: 5.5px;
+      width: 100%;
+      border-radius: 999px;
+      background: var(--bg-surface-3);
+      overflow: hidden;
+      margin-bottom: 6px;
+    }
+
+    .progress-fill {
+      height: 100%;
+      border-radius: 999px;
+      background: linear-gradient(90deg, var(--accent), var(--accent-2));
+      transition: width 0.5s var(--ease-spring);
+    }
+
+    .totals-row {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      color: var(--text-secondary);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .totals-row strong { color: var(--text-primary); font-weight: 600; }
+    .dot-sep { width: 3px; height: 3px; border-radius: 999px; background: var(--text-tertiary); }
+
+    /* Zone 4: Compact Service Latency Grid (7 services) */
+    .latency-card {
+      padding: 9px 10px 10px;
+      flex-shrink: 0;
+    }
+
+    .card-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 7px;
+      padding: 0 2px;
+    }
+
+    .card-title {
+      font-size: 12.5px;
+      font-weight: 650;
+      color: var(--text-primary);
+      letter-spacing: -0.01em;
+    }
+
+    .refresh-btn {
+      width: 26px;
+      height: 26px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      transition: background 0.16s ease, color 0.16s ease;
+    }
+
+    .refresh-btn:hover { background: var(--bg-surface-2); color: var(--text-primary); }
+    .refresh-btn.spinning svg { animation: spin 0.75s linear infinite; }
+
+    .service-grid {
+      display: grid;
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+      gap: 6px;
+    }
+
+    .service-tile {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      padding: 8px 7px;
+      border-radius: 12px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.1s ease;
+      min-width: 0;
+    }
+
+    .service-tile.span-wide {
+      grid-column: span 3;
+      justify-content: space-between;
+      padding: 6.5px 11px;
+    }
+
+    .service-tile.span-wide .svc-left {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .service-tile.span-wide .svc-info {
+      flex-direction: row;
+      align-items: center;
+      justify-content: space-between;
+      flex: 1;
+    }
+
+    .service-tile:hover { border-color: var(--border-strong); }
+    .service-tile:active { transform: scale(0.97); }
+    .service-tile.testing { opacity: 0.6; }
+
+    .svc-icon {
+      width: 20px;
+      height: 20px;
+      flex-shrink: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .svc-info {
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 2px;
+    }
+
+    .svc-name {
+      font-size: 11px;
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+      line-height: 1.15;
+    }
+
+    .svc-ping {
+      display: inline-flex;
+      align-items: center;
+      width: fit-content;
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1.5px 5.5px;
+      border-radius: 6px;
+      font-variant-numeric: tabular-nums;
+      line-height: 1.25;
+    }
+
+    /* Zone 5: Bottom Core Switches */
+    .bottom-bar {
+      padding: 8px 11px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      flex-shrink: 0;
+      margin-top: 0;
+    }
+
+    .segmented {
+      display: inline-grid;
+      grid-auto-flow: column;
+      grid-auto-columns: 1fr;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      border-radius: 999px;
+      padding: 3px;
+      flex-shrink: 0;
+    }
+
+    .segmented button {
+      border: none;
+      background: transparent;
+      color: var(--text-secondary);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 600;
+      padding: 5.5px 14px;
+      border-radius: 999px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: color 0.2s ease, background 0.2s ease;
+    }
+
+    .segmented button.active {
+      background: var(--accent);
+      color: var(--accent-fg);
+      box-shadow: 0 2px 8px var(--accent-glow);
+    }
+
+    .segmented-neutral button.active {
+      background: var(--bg-surface);
+      color: var(--text-primary);
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.16);
+    }
+
+    .tun-control {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .tun-label {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--text-primary);
+      white-space: nowrap;
+    }
+
+    /* Material You Blue Switch */
+    .switch {
+      position: relative;
+      width: 42px;
+      height: 24px;
+      border-radius: 999px;
+      background: var(--toggle-track);
+      border: none;
+      padding: 0;
+      cursor: pointer;
+      transition: background 0.22s ease;
+      flex-shrink: 0;
+    }
+
+    .switch::after {
+      content: "";
+      position: absolute;
+      top: 3px;
+      left: 3px;
+      width: 18px;
+      height: 18px;
+      border-radius: 999px;
+      background: var(--toggle-thumb);
+      box-shadow: 0 1px 3px rgba(0, 0, 0, 0.24);
+      transition: transform 0.24s var(--ease-spring), background 0.22s ease;
+    }
+
+    .switch[aria-checked="true"] { background: var(--accent); }
+    .switch[aria-checked="true"]::after { transform: translateX(18px); background: #FFFFFF; }
+
+    /* Settings Level 2 & Level 3 Body */
+    .settings-body {
+      flex: 1;
+      padding: 14px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .settings-body::-webkit-scrollbar { display: none; }
+
+    .settings-card {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 18px;
+      overflow: hidden;
+      box-shadow: var(--shadow-card);
+    }
+
+    .settings-row {
+      min-height: 54px;
+      padding: 10px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .settings-row + .settings-row { border-top: 1px solid var(--border); }
+
+    .settings-row-btn {
+      width: 100%;
+      border: none;
+      background: transparent;
+      color: var(--text-primary);
+      font-family: inherit;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.15s ease;
+    }
+
+    .settings-row-btn:hover { background: var(--bg-surface-2); }
+
+    .row-left {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      min-width: 0;
+    }
+
+    .row-icon {
+      width: 32px;
+      height: 32px;
+      border-radius: 10px;
+      background: var(--bg-surface-2);
+      color: var(--accent-text);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+    }
+
+    .row-title {
+      font-size: 14.5px;
+      font-weight: 550;
+      color: var(--text-primary);
+    }
+
+    .row-right {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      color: var(--text-tertiary);
+      font-size: 12.5px;
+      font-weight: 500;
+    }
+
+    .seg-wrap {
+      padding: 12px 14px;
+    }
+
+    .seg-wrap .segmented {
+      width: 100%;
+      display: grid;
+    }
+
+    .seg-3 { grid-template-columns: repeat(3, 1fr); }
+    .seg-2 { grid-template-columns: repeat(2, 1fr); }
+
+    /* Saved Key Item Cards inside Level 3: Key */
+    .key-list {
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+    }
+
+    .key-item {
+      background: var(--bg-surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 12px 13px;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      box-shadow: var(--shadow-card);
+    }
+
+    .key-item.active {
+      border-color: var(--accent);
+      background: var(--accent-soft);
+    }
+
+    .key-item-main {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+
+    .key-item-top {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    .key-item-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      color: var(--text-primary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .key-item-url {
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--text-secondary);
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .key-empty {
+      padding: 40px 20px;
+      text-align: center;
+      font-size: 13px;
+      color: var(--text-tertiary);
+    }
+
+    /* Bottom Sheet (Node Picker & Add Key Modal) */
+    .sheet-backdrop {
+      position: absolute;
+      inset: 0;
+      z-index: 40;
+      background: rgba(0, 0, 0, 0.52);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.22s ease;
+      display: flex;
+      align-items: flex-end;
+    }
+
+    .sheet-backdrop.is-open {
+      opacity: 1;
+      pointer-events: auto;
+    }
+
+    .sheet-panel {
+      width: 100%;
+      max-height: 76%;
+      background: var(--bg-surface);
+      border-top-left-radius: 24px;
+      border-top-right-radius: 24px;
+      border-top: 1px solid var(--border-strong);
+      padding: 10px 14px calc(16px + env(safe-area-inset-bottom));
+      transform: translateY(100%);
+      transition: transform 0.28s var(--ease-spring);
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .sheet-backdrop.is-open .sheet-panel { transform: translateY(0); }
+
+    .sheet-handle {
+      width: 36px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--border-strong);
+      margin: 2px auto 2px;
+    }
+
+    .sheet-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 0 2px;
+    }
+
+    .sheet-title { font-size: 15px; font-weight: 650; }
+
+    .node-list {
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+      overflow-y: auto;
+      scrollbar-width: none;
+    }
+
+    .node-list::-webkit-scrollbar { display: none; }
+
+    .node-option {
+      width: 100%;
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 10.5px 12px;
+      border-radius: 13px;
+      border: 1px solid transparent;
+      background: var(--bg-surface-2);
+      color: var(--text-primary);
+      font-family: inherit;
+      cursor: pointer;
+      transition: background 0.15s ease, border-color 0.15s ease;
+    }
+
+    .node-option:hover { border-color: var(--border-strong); }
+    .node-option.selected { border-color: var(--accent); background: var(--accent-soft); }
+
+    .node-option-info {
+      flex: 1;
+      min-width: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: flex-start;
+      gap: 2px;
+    }
+
+    .node-option-name {
+      font-size: 13.5px;
+      font-weight: 600;
+      max-width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .key-form {
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .key-input-label {
+      font-size: 12.5px;
+      font-weight: 600;
+      color: var(--text-secondary);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .key-textarea {
+      width: 100%;
+      min-height: 92px;
+      padding: 11px 12px;
+      border-radius: 14px;
+      border: 1px solid var(--border-strong);
+      background: var(--bg-surface-2);
+      color: var(--text-primary);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 12px;
+      line-height: 1.45;
+      resize: none;
+      outline: none;
+      transition: border-color 0.18s ease, box-shadow 0.18s ease;
+    }
+
+    .key-textarea:focus {
+      border-color: var(--accent);
+      box-shadow: 0 0 0 3px var(--accent-soft);
+    }
+
+    .key-decoded {
+      padding: 9px 11px;
+      border-radius: 11px;
+      background: var(--bg-surface-2);
+      border: 1px solid var(--border);
+      font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+      font-size: 11px;
+      color: var(--accent-text);
+      word-break: break-all;
+    }
+
+    .primary-btn {
+      width: 100%;
+      height: 42px;
+      border: none;
+      border-radius: 12px;
+      background: var(--accent);
+      color: var(--accent-fg);
+      font-family: inherit;
+      font-size: 13.5px;
+      font-weight: 650;
+      cursor: pointer;
+      transition: opacity 0.16s ease, transform 0.12s ease;
+    }
+
+    .primary-btn:disabled {
+      opacity: 0.42;
+      cursor: not-allowed;
+    }
+
+    .primary-btn:active:not(:disabled) { transform: scale(0.98); }
+
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 24px;
+      transform: translateX(-50%) translateY(16px);
+      background: var(--text-primary);
+      color: var(--bg-app);
+      font-size: 12px;
+      font-weight: 600;
+      padding: 8px 14px;
+      border-radius: 999px;
+      opacity: 0;
+      pointer-events: none;
+      z-index: 60;
+      transition: opacity 0.2s ease, transform 0.25s var(--ease-spring);
+      white-space: nowrap;
+    }
+
+    .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  </style>
+</head>
+<body>
+  <div class="phone-shell" id="appShell">
+
+    <!-- ==================== LEVEL 1: DASHBOARD ==================== -->
+    <section class="view view-dashboard" id="dashboardView">
+      <header class="topbar">
+        <div class="brand">
+          <span class="brand-title" id="appTitle">505连接代理</span>
+          <span class="status-dot" id="topStatusDot"></span>
+          <svg class="brand-node-icon" id="topNodeIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="2.6"></circle>
+            <circle cx="5" cy="6" r="1.8"></circle>
+            <circle cx="19" cy="6" r="1.8"></circle>
+            <circle cx="5" cy="18" r="1.8"></circle>
+            <circle cx="19" cy="18" r="1.8"></circle>
+            <path d="M6.4 7.3L10 10.2M17.6 7.3L14 10.2M6.4 16.7L10 13.8M17.6 16.7L14 13.8"></path>
+          </svg>
+        </div>
+        <button class="icon-btn" id="openSettingsBtn" aria-label="设置">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="3"></circle>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.77 1.02 1.41 1.09H21a2 2 0 1 1 0 4h-.09c-.64.07-1.15.49-1.51 1.09z"></path>
+          </svg>
+        </button>
+      </header>
+
+      <main class="dashboard-body">
+        <!-- Zone 1: Full World Map (Strictly centered at 120°E / UTC+8) -->
+        <div class="map-card" id="mapCard">
+          <svg id="worldMapSvg" viewBox="0 0 380 146" preserveAspectRatio="xMidYMid meet"></svg>
+          <div class="map-overlay-bottom">
+            <div class="map-chip">120°E · UTC+8</div>
+            <div class="map-chip">
+              <span id="mapPingLabel">延迟</span>: <span class="ping-val off" id="mapPingVal">--</span>
+            </div>
+          </div>
+        </div>
+
+        <!-- Zone 2: Play/Pause Control & Node Switcher -->
+        <div class="control-zone">
+          <div class="conn-state" id="connStateText">未连接</div>
+
+          <div class="power-stage" id="powerStage">
+            <div class="session-timer" id="sessionTimer">00:00:00</div>
+            <div class="power-mover">
+              <div class="power-aura" id="powerAura"></div>
+              <div class="power-spinner" id="powerSpinner"></div>
+              <button class="power-btn" id="powerBtn" aria-label="连接开关">
+                <svg class="icon-play" width="24" height="24" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <path d="M8 5.6v12.8c0 .8.9 1.3 1.6.9l10.2-6.4c.6-.4.6-1.4 0-1.8L9.6 4.7C8.9 4.3 8 4.8 8 5.6z"/>
+                </svg>
+                <svg class="icon-pause" width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+                  <rect x="6.5" y="5" width="4" height="14" rx="1.6"/>
+                  <rect x="13.5" y="5" width="4" height="14" rx="1.6"/>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <button class="node-pill" id="nodePillBtn" aria-label="选择节点">
+            <span class="node-flag" id="selectedNodeFlag">🇯🇵</span>
+            <span class="node-name" id="selectedNodeName">Tokyo - JPN 03</span>
+            <span class="latency-badge lat-off" id="selectedNodePing">--</span>
+            <svg class="node-chevron" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
+        </div>
+
+        <!-- Zone 3: Usage & Traffic Stats -->
+        <div class="card stats-card">
+          <div class="speed-row">
+            <div class="speed-item">
+              <span class="speed-arrow-down">↓</span>
+              <span class="speed-num" id="downSpeedNum">0.0</span>
+              <span class="speed-unit" id="downSpeedUnit">KB/s</span>
+            </div>
+            <div class="speed-item">
+              <span class="speed-arrow-up">↑</span>
+              <span class="speed-num" id="upSpeedNum">0.0</span>
+              <span class="speed-unit" id="upSpeedUnit">KB/s</span>
+            </div>
+          </div>
+          <div class="usage-meta">
+            <span id="usageLabel">已用流量</span>
+            <span><strong id="usageUsedText">4.20 GB</strong> / 50 GB</span>
+          </div>
+          <div class="progress-track">
+            <div class="progress-fill" id="usageProgressBar" style="width: 8.4%;"></div>
+          </div>
+          <div class="totals-row">
+            <span><span id="totalDownLabel">下行</span>: <strong id="totalDownText">1.25 GB</strong></span>
+            <span class="dot-sep"></span>
+            <span><span id="totalUpLabel">上行</span>: <strong id="totalUpText">142 MB</strong></span>
+          </div>
+        </div>
+
+        <!-- Zone 4: Compact Service Latency Grid (7 services) -->
+        <div class="card latency-card">
+          <div class="card-header">
+            <span class="card-title" id="serviceLatencyTitle">服务延迟</span>
+            <button class="refresh-btn" id="refreshLatencyBtn" aria-label="重新测速">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M21 12a9 9 0 1 1-2.64-6.36"></path>
+                <polyline points="21 3 21 9 15 9"></polyline>
+              </svg>
+            </button>
+          </div>
+          <div class="service-grid" id="serviceGrid"></div>
+        </div>
+
+        <!-- Zone 5: Bottom Core Switches -->
+        <div class="card bottom-bar">
+          <div class="segmented" role="tablist" aria-label="代理模式">
+            <button id="modeRuleBtn" class="active" data-mode="rule">规则</button>
+            <button id="modeGlobalBtn" data-mode="global">全局</button>
+          </div>
+          <div class="tun-control" id="tunControl">
+            <span class="tun-label" id="tunLabel">TUN 模式</span>
+            <button class="switch" id="tunSwitch" role="switch" aria-checked="true" aria-label="TUN 模式"></button>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ==================== LEVEL 2: SETTINGS (ONLY 3 ITEMS) ==================== -->
+    <section class="view view-settings" id="settingsView" aria-hidden="true">
+      <header class="topbar">
+        <div class="header-left">
+          <button class="icon-btn" id="backToDashBtn" aria-label="返回">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12"></line>
+              <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+          </button>
+          <span class="header-title" id="settingsTitle">设置</span>
+        </div>
+      </header>
+
+      <main class="settings-body">
+        <div class="settings-card">
+          <button class="settings-row settings-row-btn" id="openThemeSubBtn" type="button">
+            <span class="row-left">
+              <span class="row-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"></path>
+                </svg>
+              </span>
+              <span class="row-title" id="navThemeTitle">主题</span>
+            </span>
+            <span class="row-right">
+              <span id="navThemeValue">跟随系统</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </span>
+          </button>
+
+          <button class="settings-row settings-row-btn" id="openLangSubBtn" type="button">
+            <span class="row-left">
+              <span class="row-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="2" y1="12" x2="22" y2="12"></line>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                </svg>
+              </span>
+              <span class="row-title" id="navLangTitle">语言</span>
+            </span>
+            <span class="row-right">
+              <span id="navLangValue">中文</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </span>
+          </button>
+
+          <button class="settings-row settings-row-btn" id="openKeySubBtn" type="button">
+            <span class="row-left">
+              <span class="row-icon">
+                <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                  <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"></path>
+                </svg>
+              </span>
+              <span class="row-title" id="navKeyTitle">密钥</span>
+            </span>
+            <span class="row-right">
+              <span id="navKeyCount">3</span>
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="9 18 15 12 9 6"></polyline>
+              </svg>
+            </span>
+          </button>
+        </div>
+      </main>
+    </section>
+
+    <!-- ==================== LEVEL 3A: THEME ==================== -->
+    <section class="view view-sub" id="subThemeView" aria-hidden="true">
+      <header class="topbar">
+        <div class="header-left">
+          <button class="icon-btn" data-back-sub="subThemeView" aria-label="返回">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12"></line>
+              <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+          </button>
+          <span class="header-title" id="subThemeTitle">主题</span>
+        </div>
+      </header>
+
+      <main class="settings-body">
+        <div class="settings-card">
+          <div class="seg-wrap">
+            <div class="segmented seg-3 segmented-neutral" role="tablist" aria-label="主题">
+              <button data-theme-choice="light" id="themeLightBtn">浅色</button>
+              <button data-theme-choice="dark" id="themeDarkBtn">深色</button>
+              <button data-theme-choice="system" id="themeSystemBtn" class="active">跟随系统</button>
+            </div>
+          </div>
+          <div class="settings-row">
+            <span class="row-title" id="optAutoStartLabel">开机自启</span>
+            <button class="switch" id="optAutoStart" role="switch" aria-checked="false"></button>
+          </div>
+          <div class="settings-row">
+            <span class="row-title" id="optAllowLanLabel">允许局域网</span>
+            <button class="switch" id="optAllowLan" role="switch" aria-checked="false"></button>
+          </div>
+          <div class="settings-row">
+            <span class="row-title" id="optIpv6Label">IPv6</span>
+            <button class="switch" id="optIpv6" role="switch" aria-checked="true"></button>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ==================== LEVEL 3B: LANGUAGE ==================== -->
+    <section class="view view-sub" id="subLangView" aria-hidden="true">
+      <header class="topbar">
+        <div class="header-left">
+          <button class="icon-btn" data-back-sub="subLangView" aria-label="返回">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12"></line>
+              <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+          </button>
+          <span class="header-title" id="subLangTitle">语言</span>
+        </div>
+      </header>
+
+      <main class="settings-body">
+        <div class="settings-card">
+          <div class="seg-wrap">
+            <div class="segmented seg-2 segmented-neutral" role="tablist" aria-label="语言">
+              <button data-lang="zh" id="langZhBtn" class="active">中文</button>
+              <button data-lang="en" id="langEnBtn">English</button>
+            </div>
+          </div>
+        </div>
+      </main>
+    </section>
+
+    <!-- ==================== LEVEL 3C: KEY (with top-right + button) ==================== -->
+    <section class="view view-sub" id="subKeyView" aria-hidden="true">
+      <header class="topbar">
+        <div class="header-left">
+          <button class="icon-btn" data-back-sub="subKeyView" aria-label="返回">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="19" y1="12" x2="5" y2="12"></line>
+              <polyline points="12 19 5 12 12 5"></polyline>
+            </svg>
+          </button>
+          <span class="header-title" id="subKeyTitle">密钥</span>
+        </div>
+        <button class="icon-btn accent" id="openAddKeyBtn" aria-label="添加密钥">
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="5" x2="12" y2="19"></line>
+            <line x1="5" y1="12" x2="19" y2="12"></line>
+          </svg>
+        </button>
+      </header>
+
+      <main class="settings-body">
+        <div class="key-list" id="keyList"></div>
+      </main>
+    </section>
+
+    <!-- Node Picker Bottom Sheet (Sorted by Latency) -->
+    <div class="sheet-backdrop" id="nodeSheet">
+      <div class="sheet-panel">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <span class="sheet-title" id="sheetTitle">选择节点</span>
+          <button class="icon-btn" id="closeNodeSheetBtn" aria-label="关闭">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div class="node-list" id="nodeList"></div>
+      </div>
+    </div>
+
+    <!-- Add Key Bottom Sheet (Strictly titled 密钥, auto Base64 & URL-safe Base64 decode) -->
+    <div class="sheet-backdrop" id="addKeySheet">
+      <div class="sheet-panel">
+        <div class="sheet-handle"></div>
+        <div class="sheet-header">
+          <span class="sheet-title" id="addKeySheetTitle">密钥</span>
+          <button class="icon-btn" id="closeAddKeySheetBtn" aria-label="关闭">
+            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <line x1="18" y1="6" x2="6" y2="18"></line>
+              <line x1="6" y1="6" x2="18" y2="18"></line>
+            </svg>
+          </button>
+        </div>
+        <div class="key-form">
+          <label class="key-input-label" for="keyInput">
+            <span id="keyInputTitle">密钥</span>
+            <span class="latency-badge lat-off" id="keyDecodeStatus" style="display:none;"></span>
+          </label>
+          <textarea class="key-textarea" id="keyInput" spellcheck="false" autocomplete="off" autocapitalize="off"></textarea>
+          <div class="key-decoded" id="keyDecodedBox" style="display:none;"></div>
+          <button type="button" class="primary-btn" id="saveKeyBtn" disabled>添加</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+  </div>
+
+  <script>
+    // ---------- Verified Coordinates [lon, lat] ----------
+    const LOCAL_NODE = {
+      coords: [114.0683, 22.5455], // Shenzhen
+      labelZh: "本地 · 深圳",
+      labelEn: "Local · Shenzhen"
+    };
+
+    const REGION_PRESETS = [
+      { match: /hk|hongkong|hong kong|香港/i, flag: "🇭🇰", coords: [114.1694, 22.3193], basePing: 16, defaultName: "Hong Kong" },
+      { match: /tw|taipei|taiwan|台北|台湾/i, flag: "🇹🇼", coords: [121.5654, 25.0330], basePing: 26, defaultName: "Taipei" },
+      { match: /jp|tokyo|japan|osaka|日本|东京/i, flag: "🇯🇵", coords: [139.6917, 35.6895], basePing: 34, defaultName: "Tokyo" },
+      { match: /kr|seoul|korea|首尔|韩国/i, flag: "🇰🇷", coords: [126.9780, 37.5665], basePing: 41, defaultName: "Seoul" },
+      { match: /sg|singapore|新加坡/i, flag: "🇸🇬", coords: [103.8198, 1.3521], basePing: 48, defaultName: "Singapore" },
+      { match: /us|losangeles|la|usa|america|美国|洛杉矶/i, flag: "🇺🇸", coords: [-118.2437, 34.0522], basePing: 158, defaultName: "Los Angeles" },
+      { match: /uk|london|britain|伦敦|英国/i, flag: "🇬🇧", coords: [-0.1278, 51.5074], basePing: 186, defaultName: "London" }
+    ];
+
+    // Pre-seeded realistic Base64-encoded keys (users can add/delete more in Settings -> 密钥)
+    function encodeUtf8Base64(str) {
+      const bytes = new TextEncoder().encode(str);
+      let bin = "";
+      bytes.forEach(b => bin += String.fromCharCode(b));
+      return btoa(bin);
+    }
+
+    const DEFAULT_KEYS = [
+      {
+        id: "k-jp-03",
+        raw: encodeUtf8Base64("https://edge-jp.505proxy.example/sub?region=jp#Tokyo - JPN 03"),
+        decoded: "https://edge-jp.505proxy.example/sub?region=jp#Tokyo - JPN 03",
+        name: "Tokyo - JPN 03",
+        flag: "🇯🇵",
+        coords: [139.6917, 35.6895],
+        basePing: 34,
+        ping: 34
+      },
+      {
+        id: "k-sg-01",
+        raw: encodeUtf8Base64("https://edge-sg.505proxy.example/sub?region=sg#Singapore - SG 01"),
+        decoded: "https://edge-sg.505proxy.example/sub?region=sg#Singapore - SG 01",
+        name: "Singapore - SG 01",
+        flag: "🇸🇬",
+        coords: [103.8198, 1.3521],
+        basePing: 48,
+        ping: 48
+      },
+      {
+        id: "k-us-01",
+        raw: encodeUtf8Base64("https://edge-us.505proxy.example/sub?region=us#Los Angeles - US 01"),
+        decoded: "https://edge-us.505proxy.example/sub?region=us#Los Angeles - US 01",
+        name: "Los Angeles - US 01",
+        flag: "🇺🇸",
+        coords: [-118.2437, 34.0522],
+        basePing: 158,
+        ping: 158
+      }
+    ];
+
+    // 7 Requested Services: Google, GitHub, Gemini, YouTube, GPT, TikTok, Netflix
+    const SERVICES = [
+      {
+        id: "google",
+        nameZh: "谷歌",
+        nameEn: "Google",
+        baseOffset: -4,
+        icon: `<svg viewBox="0 0 24 24" width="18" height="18"><path fill="#4285F4" d="M23.5 12.27c0-.85-.08-1.68-.22-2.48H12v4.69h6.45c-.28 1.5-1.12 2.77-2.38 3.62v3h3.85c2.25-2.08 3.58-5.14 3.58-8.83z"/><path fill="#34A853" d="M12 24c3.24 0 5.95-1.07 7.93-2.9l-3.85-3c-1.07.72-2.44 1.15-4.08 1.15-3.13 0-5.78-2.11-6.73-4.96H1.29v3.11A12 12 0 0 0 12 24z"/><path fill="#FBBC05" d="M5.27 14.29A7.2 7.2 0 0 1 4.9 12c0-.8.14-1.56.37-2.29V6.6H1.29A12 12 0 0 0 0 12c0 1.94.46 3.77 1.29 5.4l3.98-3.11z"/><path fill="#EA4335" d="M12 4.75c1.76 0 3.34.61 4.58 1.8l3.44-3.44C17.95 1.19 15.24 0 12 0A12 12 0 0 0 1.29 6.6l3.98 3.11c.95-2.85 3.6-4.96 6.73-4.96z"/></svg>`
+      },
+      {
+        id: "github",
+        nameZh: "GitHub",
+        nameEn: "GitHub",
+        baseOffset: 10,
+        icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor"><path d="M12 .5C5.65.5.5 5.65.5 12c0 5.08 3.29 9.39 7.86 10.91.58.11.79-.25.79-.56 0-.28-.01-1.02-.02-2-3.2.7-3.88-1.54-3.88-1.54-.52-1.33-1.28-1.69-1.28-1.69-1.04-.71.08-.7.08-.7 1.15.08 1.76 1.19 1.76 1.19 1.02 1.76 2.69 1.25 3.35.95.1-.74.4-1.25.72-1.54-2.55-.29-5.24-1.28-5.24-5.68 0-1.25.45-2.28 1.18-3.08-.12-.29-.51-1.46.11-3.04 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.78 0c2.2-1.49 3.17-1.18 3.17-1.18.62 1.58.23 2.75.11 3.04.74.8 1.18 1.83 1.18 3.08 0 4.41-2.69 5.38-5.25 5.67.41.35.78 1.05.78 2.12 0 1.53-.01 2.77-.01 3.14 0 .31.21.68.8.56A11.51 11.51 0 0 0 23.5 12C23.5 5.65 18.35.5 12 .5z"/></svg>`
+      },
+      {
+        id: "gemini",
+        nameZh: "Gemini",
+        nameEn: "Gemini",
+        baseOffset: 18,
+        icon: `<svg viewBox="0 0 24 24" width="18" height="18"><defs><linearGradient id="gemG" x1="0%" y1="0%" x2="100%" y2="100%"><stop offset="0%" stop-color="#4F8DF7"/><stop offset="100%" stop-color="#9B72F2"/></linearGradient></defs><path fill="url(#gemG)" d="M12 1.5c.6 5.6 4.9 9.9 10.5 10.5-5.6.6-9.9 4.9-10.5 10.5-.6-5.6-4.9-9.9-10.5-10.5C7.1 11.4 11.4 7.1 12 1.5z"/></svg>`
+      },
+      {
+        id: "youtube",
+        nameZh: "YouTube",
+        nameEn: "YouTube",
+        baseOffset: 2,
+        icon: `<svg viewBox="0 0 24 24" width="19" height="19"><rect x="1.5" y="4.5" width="21" height="15" rx="4.5" fill="#FF0000"/><polygon points="10,8.5 16,12 10,15.5" fill="#FFFFFF"/></svg>`
+      },
+      {
+        id: "gpt",
+        nameZh: "GPT",
+        nameEn: "GPT",
+        baseOffset: 38,
+        icon: `<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round"><path d="M12 2.5a4.5 4.5 0 0 1 4.1 2.65A4.5 4.5 0 0 1 20.5 11a4.5 4.5 0 0 1-1.9 5.3A4.5 4.5 0 0 1 12 21.5a4.5 4.5 0 0 1-4.1-2.65A4.5 4.5 0 0 1 3.5 13a4.5 4.5 0 0 1 1.9-5.3A4.5 4.5 0 0 1 12 2.5z"/><polygon points="12,7.5 15.9,9.75 15.9,14.25 12,16.5 8.1,14.25 8.1,9.75"/></svg>`
+      },
+      {
+        id: "tiktok",
+        nameZh: "TikTok",
+        nameEn: "TikTok",
+        baseOffset: 26,
+        icon: `<svg viewBox="0 0 24 24" width="17" height="17"><path fill="currentColor" d="M19.59 6.69a4.83 4.83 0 0 1-3.77-4.25V2h-3.45v13.67a2.89 2.89 0 0 1-2.88 2.5 2.89 2.89 0 0 1-2.89-2.89 2.89 2.89 0 0 1 2.89-2.89c.28 0 .54.04.79.1v-3.5a6.37 6.37 0 0 0-.79-.05A6.34 6.34 0 0 0 3.15 15.3 6.34 6.34 0 0 0 9.49 21.64a6.34 6.34 0 0 0 6.34-6.34V8.81a8.26 8.26 0 0 0 4.84 1.56V6.92a4.84 4.84 0 0 1-1.08-.23z"/></svg>`
+      }
+    ];
+
+    const I18N = {
+      zh: {
+        appTitle: "505连接代理",
+        settings: "设置",
+        disconnected: "未连接",
+        connecting: "连接中",
+        connected: "已连接",
+        ping: "延迟",
+        usage: "已用流量",
+        down: "下行",
+        up: "上行",
+        serviceLatency: "服务延迟",
+        timeout: "超时",
+        rule: "规则",
+        global: "全局",
+        tunMode: "TUN 模式",
+        theme: "主题",
+        light: "浅色",
+        dark: "深色",
+        system: "跟随系统",
+        autoStart: "开机自启",
+        allowLan: "允许局域网",
+        ipv6: "IPv6",
+        language: "语言",
+        key: "密钥",
+        add: "添加",
+        added: "已添加",
+        deleted: "已删除",
+        valid: "已解析",
+        invalid: "无效",
+        emptyKeys: "暂无密钥，点击右上角 + 添加",
+        selectNode: "选择节点",
+        localLabel: "本地 · 深圳",
+        noKeySelected: "未选择密钥"
+      },
+      en: {
+        appTitle: "505 Proxy",
+        settings: "Settings",
+        disconnected: "Disconnected",
+        connecting: "Connecting",
+        connected: "Connected",
+        ping: "Ping",
+        usage: "Data Usage",
+        down: "Download",
+        up: "Upload",
+        serviceLatency: "Service Latency",
+        timeout: "Timeout",
+        rule: "Rule",
+        global: "Global",
+        tunMode: "TUN Mode",
+        theme: "Theme",
+        light: "Light",
+        dark: "Dark",
+        system: "System",
+        autoStart: "Auto Start",
+        allowLan: "Allow LAN",
+        ipv6: "IPv6",
+        language: "Language",
+        key: "Key",
+        add: "Add",
+        added: "Added",
+        deleted: "Deleted",
+        valid: "Decoded",
+        invalid: "Invalid",
+        emptyKeys: "No keys yet. Tap + to add.",
+        selectNode: "Select Node",
+        localLabel: "Local · Shenzhen",
+        noKeySelected: "No key selected"
+      }
+    };
+
+    // ---------- Persistent State ----------
+    const state = {
+      status: "disconnected",
+      keys: DEFAULT_KEYS.map(k => ({ ...k })),
+      selectedKeyId: DEFAULT_KEYS[0].id,
+      servicePings: {},
+      mode: "rule",
+      tun: true,
+      theme: "dark", // FlClash default dark blue/gray/black
+      lang: "zh",
+      autoStart: false,
+      allowLan: false,
+      ipv6: true,
+      elapsedSec: 0,
+      usedBytesMB: 4300.8,
+      quotaMB: 51200,
+      totalDownMB: 1280,
+      totalUpMB: 142
+    };
+
+    try {
+      const saved = JSON.parse(localStorage.getItem("proxy_505_v2_state") || "{}");
+      if (saved.theme) state.theme = saved.theme;
+      if (saved.lang) state.lang = saved.lang;
+      if (saved.mode) state.mode = saved.mode;
+      if (typeof saved.tun === "boolean") state.tun = saved.tun;
+      if (typeof saved.autoStart === "boolean") state.autoStart = saved.autoStart;
+      if (typeof saved.allowLan === "boolean") state.allowLan = saved.allowLan;
+      if (typeof saved.ipv6 === "boolean") state.ipv6 = saved.ipv6;
+      if (Array.isArray(saved.keys) && saved.keys.length > 0) state.keys = saved.keys;
+      if (saved.selectedKeyId) state.selectedKeyId = saved.selectedKeyId;
+    } catch (_) {}
+
+    function persist() {
+      try {
+        localStorage.setItem("proxy_505_v2_state", JSON.stringify({
+          theme: state.theme,
+          lang: state.lang,
+          mode: state.mode,
+          tun: state.tun,
+          autoStart: state.autoStart,
+          allowLan: state.allowLan,
+          ipv6: state.ipv6,
+          keys: state.keys,
+          selectedKeyId: state.selectedKeyId
+        }));
+      } catch (_) {}
+    }
+
+    function t(key) { return I18N[state.lang][key] || key; }
+
+    function getSelectedKey() {
+      return state.keys.find(k => k.id === state.selectedKeyId) || state.keys[0] || null;
+    }
+
+    function getSortedKeys() {
+      return [...state.keys].sort((a, b) => {
+        const pa = (typeof a.ping === "number" && a.ping > 0) ? a.ping : 99999;
+        const pb = (typeof b.ping === "number" && b.ping > 0) ? b.ping : 99999;
+        return pa - pb;
+      });
+    }
+
+    // ---------- Theme Engine ----------
+    const systemDarkQuery = window.matchMedia("(prefers-color-scheme: dark)");
+
+    function applyTheme() {
+      const effective = state.theme === "system"
+        ? (systemDarkQuery.matches ? "dark" : "light")
+        : state.theme;
+      document.documentElement.setAttribute("data-theme", effective);
+      if (window.Proxy505Bridge && window.Proxy505Bridge.setSystemTheme) {
+        window.Proxy505Bridge.setSystemTheme(effective === "dark");
+      }
+
+      document.querySelectorAll("[data-theme-choice]").forEach(btn => {
+        btn.classList.toggle("active", btn.dataset.themeChoice === state.theme);
+      });
+      document.getElementById("navThemeValue").textContent = t(state.theme);
+    }
+
+    systemDarkQuery.addEventListener("change", () => {
+      if (state.theme === "system") applyTheme();
+    });
+
+    // ---------- Toast ----------
+    let toastTimer = null;
+    function showToast(msg) {
+      const el = document.getElementById("toast");
+      el.textContent = msg;
+      el.classList.add("show");
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => el.classList.remove("show"), 1800);
+    }
+
+    // ---------- Base64 / URL-safe Base64 Auto Decoder ----------
+    function decodeBase64Flexible(raw) {
+      const cleaned = raw.trim().replace(/\s+/g, "");
+      if (!cleaned) return { status: null, value: "" };
+      if (!/^[A-Za-z0-9+/=_-]+$/.test(cleaned)) return { status: false, value: "" };
+
+      let normalized = cleaned.replace(/-/g, "+").replace(/_/g, "/");
+      const rem = normalized.length % 4;
+      if (rem === 1) return { status: false, value: "" };
+      if (rem === 2) normalized += "==";
+      if (rem === 3) normalized += "=";
+
+      try {
+        const binary = atob(normalized);
+        const bytes = new Uint8Array(binary.length);
+        for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+        const decoded = new TextDecoder("utf-8", { fatal: true }).decode(bytes).trim();
+        if (!decoded || /[\x00-\x08\x0B\x0C\x0E-\x1F]/.test(decoded)) {
+          return { status: false, value: "" };
+        }
+        return { status: true, value: decoded };
+      } catch (_) {
+        return { status: false, value: "" };
+      }
+    }
+
+    function deriveMetaFromDecoded(decoded, index) {
+      const hashIdx = decoded.indexOf("#");
+      const hashName = hashIdx !== -1 ? decodeSafe(decoded.slice(hashIdx + 1)).trim() : "";
+      const matched = REGION_PRESETS.find(r => r.match.test(decoded));
+      const region = matched || REGION_PRESETS[index % REGION_PRESETS.length];
+
+      let name = hashName;
+      if (!name) {
+        try {
+          const u = new URL(decoded);
+          name = u.hostname;
+        } catch (_) {
+          name = `${region.defaultName} #${index + 1}`;
+        }
+      }
+      return {
+        name,
+        flag: region.flag,
+        coords: region.coords,
+        basePing: region.basePing,
+        ping: simulatePing(region.basePing)
+      };
+    }
+
+    function decodeSafe(str) {
+      try { return decodeURIComponent(str); } catch (_) { return str; }
+    }
+
+    // ---------- Full World Map (D3 + TopoJSON, strictly centered at 120°E / UTC+8) ----------
+    let mapSvg = null;
+    let mapProjection = null;
+    let mapPath = null;
+    let mapAnimFrame = null;
+
+    function initWorldMap() {
+      mapSvg = d3.select("#worldMapSvg");
+      const width = 380;
+      const height = 146;
+
+      // Full world projection strictly centered on 120°E (UTC+8)
+      mapProjection = d3.geoNaturalEarth1()
+        .rotate([-120, 0])
+        .fitExtent([[6, 5], [width - 6, height - 5]], { type: "Sphere" });
+
+      mapPath = d3.geoPath(mapProjection);
+
+      const defs = mapSvg.append("defs");
+      const grad = defs.append("linearGradient")
+        .attr("id", "arcBlueGrad")
+        .attr("x1", "0%").attr("y1", "100%")
+        .attr("x2", "100%").attr("y2", "0%");
+      grad.append("stop").attr("offset", "0%").attr("stop-color", "#3B82F6").attr("stop-opacity", 0.75);
+      grad.append("stop").attr("offset", "55%").attr("stop-color", "#38BDF8").attr("stop-opacity", 1);
+      grad.append("stop").attr("offset", "100%").attr("stop-color", "#93C5FD").attr("stop-opacity", 1);
+
+      // Sphere outline
+      mapSvg.append("path")
+        .datum({ type: "Sphere" })
+        .attr("d", mapPath)
+        .attr("fill", "var(--map-sphere)")
+        .attr("stroke", "var(--border)")
+        .attr("stroke-width", 0.8);
+
+      // Graticule grid
+      mapSvg.append("path")
+        .datum(d3.geoGraticule().step([30, 30])())
+        .attr("d", mapPath)
+        .attr("fill", "none")
+        .attr("stroke", "var(--map-grid)")
+        .attr("stroke-width", 0.6);
+
+      // 120°E center meridian line
+      mapSvg.append("path")
+        .datum({ type: "LineString", coordinates: [[120, -85], [120, 85]] })
+        .attr("d", mapPath)
+        .attr("fill", "none")
+        .attr("stroke", "var(--accent)")
+        .attr("stroke-opacity", 0.25)
+        .attr("stroke-width", 0.9)
+        .attr("stroke-dasharray", "2 3");
+
+      mapSvg.append("g").attr("id", "mapCountriesGroup");
+      mapSvg.append("g").attr("id", "mapOverlayGroup");
+
+      fetch("https://cdn.jsdelivr.net/npm/world-atlas@2.0.2/countries-110m.json")
+        .then(res => {
+          if (!res.ok) throw new Error("map load failed");
+          return res.json();
+        })
+        .then(world => {
+          const countries = topojson.feature(world, world.objects.countries);
+          mapSvg.select("#mapCountriesGroup")
+            .selectAll("path")
+            .data(countries.features)
+            .enter()
+            .append("path")
+            .attr("d", mapPath)
+            .attr("fill", "var(--map-land)")
+            .attr("stroke", "var(--map-land-stroke)")
+            .attr("stroke-width", 0.45);
+          renderMapOverlay();
+        })
+        .catch(() => renderMapOverlay());
+
+      renderMapOverlay();
+    }
+
+    function stopMapFlight() {
+      if (mapAnimFrame) {
+        cancelAnimationFrame(mapAnimFrame);
+        mapAnimFrame = null;
+      }
+    }
+
+    function renderMapOverlay() {
+      stopMapFlight();
+      if (!mapSvg || !mapProjection) return;
+
+      const card = document.getElementById("mapCard");
+      card.classList.toggle("is-connected", state.status === "connected");
+      card.classList.toggle("is-connecting", state.status === "connecting");
+
+      const g = mapSvg.select("#mapOverlayGroup");
+      g.selectAll("*").remove();
+
+      const activeKey = getSelectedKey();
+      const start = mapProjection(LOCAL_NODE.coords);
+      if (!start) return;
+
+      const x1 = start[0], y1 = start[1];
+      const activeColor = state.status === "connected"
+        ? "var(--accent)"
+        : state.status === "connecting"
+          ? "var(--warn)"
+          : "var(--text-tertiary)";
+
+      if (activeKey && Array.isArray(activeKey.coords)) {
+        const end = mapProjection(activeKey.coords);
+        if (end) {
+          const x2 = end[0], y2 = end[1];
+          const mx = (x1 + x2) / 2;
+          const my = (y1 + y2) / 2;
+          const dist = Math.hypot(x2 - x1, y2 - y1);
+          const arcLift = Math.max(18, Math.min(46, dist * 0.42));
+          const cy = Math.max(8, my - arcLift);
+          const dStr = `M ${x1.toFixed(1)} ${y1.toFixed(1)} Q ${mx.toFixed(1)} ${cy.toFixed(1)} ${x2.toFixed(1)} ${y2.toFixed(1)}`;
+
+          g.append("path")
+            .attr("d", dStr)
+            .attr("class", "map-arc-preview")
+            .style("opacity", state.status === "connecting" ? 0.85 : 0);
+
+          g.append("path")
+            .attr("d", dStr)
+            .attr("class", "map-arc-glow")
+            .style("opacity", state.status === "connected" ? 0.65 : 0);
+
+          const arcPath = g.append("path")
+            .attr("d", dStr)
+            .attr("class", "map-arc-line")
+            .attr("stroke", "url(#arcBlueGrad)")
+            .style("opacity", state.status === "connected" ? 1 : 0);
+
+          if (state.status === "connected") {
+            const len = arcPath.node().getTotalLength();
+            if (len > 2) {
+              arcPath.attr("stroke-dasharray", len).attr("stroke-dashoffset", len);
+              requestAnimationFrame(() => arcPath.attr("stroke-dashoffset", 0));
+
+              const halo = g.append("circle").attr("r", 5.2).attr("fill", "#60A5FA").attr("opacity", 0.4);
+              const dot = g.append("circle").attr("r", 2.4).attr("fill", "#FFFFFF");
+              const speedMs = 1950;
+              const t0 = performance.now();
+              function tick(now) {
+                if (state.status !== "connected") return;
+                const u = ((now - t0) % speedMs) / speedMs;
+                const ease = u < 0.5 ? 2 * u * u : 1 - Math.pow(-2 * u + 2, 2) / 2;
+                const p = arcPath.node().getPointAtLength(ease * len);
+                dot.attr("cx", p.x).attr("cy", p.y);
+                halo.attr("cx", p.x).attr("cy", p.y);
+                mapAnimFrame = requestAnimationFrame(tick);
+              }
+              mapAnimFrame = requestAnimationFrame(tick);
+            }
+          }
+
+          // Target marker
+          const tg = g.append("g").attr("transform", `translate(${x2.toFixed(1)}, ${y2.toFixed(1)})`);
+          tg.append("circle").attr("r", 4).attr("fill", activeColor).attr("opacity", state.status === "connected" ? 0.5 : 0).attr("class", "map-pulse");
+          tg.append("circle").attr("r", 3.3).attr("fill", activeColor).attr("stroke", "var(--bg-map)").attr("stroke-width", 1.2);
+        }
+      }
+
+      // Local marker (Shenzhen)
+      const lg = g.append("g").attr("transform", `translate(${x1.toFixed(1)}, ${y1.toFixed(1)})`);
+      lg.append("circle").attr("r", 4).attr("fill", activeColor).attr("opacity", state.status === "disconnected" ? 0 : 0.45).attr("class", "map-pulse map-pulse-local");
+      lg.append("circle").attr("r", 3.3).attr("fill", activeColor).attr("stroke", "var(--bg-map)").attr("stroke-width", 1.2);
+    }
+
+    // ---------- Latency Helpers ----------
+    function pingClass(ms) {
+      if (ms === null || ms === undefined) return "lat-off";
+      if (ms < 0) return "lat-bad";
+      if (ms < 80) return "lat-good";
+      if (ms <= 180) return "lat-fair";
+      return "lat-bad";
+    }
+
+    function pingText(ms) {
+      if (ms === null || ms === undefined) return "--";
+      if (ms < 0) return t("timeout");
+      return `${ms} ms`;
+    }
+
+    function simulatePing(base) {
+      const jitter = Math.round((Math.random() - 0.45) * 18);
+      return Math.max(10, base + jitter);
+    }
+
+    function runAllKeyPings() {
+      state.keys.forEach(k => {
+        k.ping = simulatePing(k.basePing || 45);
+      });
+      persist();
+    }
+
+    function runServiceLatencyTest(targetId = null) {
+      const btn = document.getElementById("refreshLatencyBtn");
+      if (!targetId) btn.classList.add("spinning");
+
+      const list = targetId ? SERVICES.filter(s => s.id === targetId) : SERVICES;
+      list.forEach(s => {
+        const tile = document.querySelector(`[data-service="${s.id}"]`);
+        if (tile) tile.classList.add("testing");
+      });
+
+      const activeKey = getSelectedKey();
+      const base = activeKey && activeKey.ping > 0 ? activeKey.ping : 38;
+
+      setTimeout(() => {
+        list.forEach(s => {
+          if (state.status !== "connected") {
+            state.servicePings[s.id] = null;
+          } else {
+            const roll = Math.random();
+            state.servicePings[s.id] = (roll < 0.08 && !targetId)
+              ? -1
+              : Math.max(16, simulatePing(base + s.baseOffset));
+          }
+          const tile = document.querySelector(`[data-service="${s.id}"]`);
+          if (tile) tile.classList.remove("testing");
+        });
+        btn.classList.remove("spinning");
+        renderServiceGrid();
+      }, 380);
+    }
+
+    function renderServiceGrid() {
+      const grid = document.getElementById("serviceGrid");
+      grid.innerHTML = SERVICES.map(s => {
+        const name = state.lang === "zh" ? s.nameZh : s.nameEn;
+        const ms = state.servicePings[s.id];
+        const cls = pingClass(ms);
+        const label = pingText(ms);
+
+        if (s.wide) {
+          return `
+            <button class="service-tile span-wide" data-service="${s.id}" type="button">
+              <span class="svc-left">
+                <span class="svc-icon">${s.icon}</span>
+                <span class="svc-name">${name}</span>
+              </span>
+              <span class="svc-ping ${cls}">${label}</span>
+            </button>
+          `;
+        }
+        return `
+          <button class="service-tile" data-service="${s.id}" type="button">
+            <span class="svc-icon">${s.icon}</span>
+            <span class="svc-info">
+              <span class="svc-name">${name}</span>
+              <span class="svc-ping ${cls}">${label}</span>
+            </span>
+          </button>
+        `;
+      }).join("");
+
+      grid.querySelectorAll(".service-tile").forEach(btn => {
+        btn.addEventListener("click", () => {
+          if (state.status !== "connected") {
+            state.servicePings[btn.dataset.service] = null;
+            renderServiceGrid();
+            return;
+          }
+          runServiceLatencyTest(btn.dataset.service);
+        });
+      });
+    }
+
+    // Node Picker strictly shows ALL added keys sorted ascending by latency
+    function renderNodeList() {
+      const list = document.getElementById("nodeList");
+      const sorted = getSortedKeys();
+      if (sorted.length === 0) {
+        list.innerHTML = `<div class="key-empty">${t("emptyKeys")}</div>`;
+        return;
+      }
+
+      list.innerHTML = sorted.map(k => {
+        const isSel = k.id === state.selectedKeyId;
+        return `
+          <button class="node-option ${isSel ? "selected" : ""}" data-key-id="${k.id}" type="button">
+            <span class="node-flag">${k.flag}</span>
+            <span class="node-option-info">
+              <span class="node-option-name">${escapeHtml(k.name)}</span>
+            </span>
+            <span class="latency-badge ${pingClass(k.ping)}">${pingText(k.ping)}</span>
+          </button>
+        `;
+      }).join("");
+
+      list.querySelectorAll(".node-option").forEach(btn => {
+        btn.addEventListener("click", () => {
+          state.selectedKeyId = btn.dataset.keyId;
+          persist();
+          closeSheet("nodeSheet");
+          if (state.status === "connected") {
+            runServiceLatencyTest();
+          }
+          renderDashboard();
+          renderKeyList();
+          renderMapOverlay();
+        });
+      });
+    }
+
+    function renderKeyList() {
+      const list = document.getElementById("keyList");
+      document.getElementById("navKeyCount").textContent = String(state.keys.length);
+
+      if (state.keys.length === 0) {
+        list.innerHTML = `<div class="key-empty">${t("emptyKeys")}</div>`;
+        return;
+      }
+
+      list.innerHTML = getSortedKeys().map(k => {
+        const isActive = k.id === state.selectedKeyId;
+        return `
+          <div class="key-item ${isActive ? "active" : ""}" data-select-key="${k.id}">
+            <span class="node-flag">${k.flag}</span>
+            <div class="key-item-main">
+              <div class="key-item-top">
+                <span class="key-item-name">${escapeHtml(k.name)}</span>
+                <span class="latency-badge ${pingClass(k.ping)}">${pingText(k.ping)}</span>
+              </div>
+              <span class="key-item-url">${escapeHtml(k.decoded)}</span>
+            </div>
+            <button class="icon-btn" data-delete-key="${k.id}" aria-label="删除" type="button">
+              <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">
+                <polyline points="3 6 5 6 21 6"></polyline>
+                <path d="M19 6l-1 14H6L5 6"></path>
+                <path d="M10 11v6M14 11v6"></path>
+              </svg>
+            </button>
+          </div>
+        `;
+      }).join("");
+
+      list.querySelectorAll("[data-select-key]").forEach(row => {
+        row.addEventListener("click", (e) => {
+          if (e.target.closest("[data-delete-key]")) return;
+          state.selectedKeyId = row.dataset.selectKey;
+          persist();
+          renderKeyList();
+          renderDashboard();
+          renderMapOverlay();
+        });
+      });
+
+      list.querySelectorAll("[data-delete-key]").forEach(btn => {
+        btn.addEventListener("click", () => {
+          const id = btn.dataset.deleteKey;
+          state.keys = state.keys.filter(k => k.id !== id);
+          if (state.selectedKeyId === id) {
+            state.selectedKeyId = state.keys[0]?.id || null;
+          }
+          persist();
+          renderKeyList();
+          renderDashboard();
+          renderMapOverlay();
+          showToast(t("deleted"));
+        });
+      });
+    }
+
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({
+        "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"
+      })[m]);
+    }
+
+    // ---------- Connection Flow & Live Simulation ----------
+    let connectTimer = null;
+    let sessionInterval = null;
+
+    function formatTimer(sec) {
+      const h = String(Math.floor(sec / 3600)).padStart(2, "0");
+      const m = String(Math.floor((sec % 3600) / 60)).padStart(2, "0");
+      const s = String(sec % 60).padStart(2, "0");
+      return `${h}:${m}:${s}`;
+    }
+
+    function formatSpeed(kbps) {
+      return kbps >= 1024
+        ? { num: (kbps / 1024).toFixed(1), unit: "MB/s" }
+        : { num: kbps.toFixed(0), unit: "KB/s" };
+    }
+
+    function formatSizeMB(mb) {
+      return mb >= 1024 ? `${(mb / 1024).toFixed(2)} GB` : `${mb.toFixed(0)} MB`;
+    }
+
+    function startSimulation() {
+      stopSimulation();
+      sessionInterval = setInterval(() => {
+        state.elapsedSec += 1;
+        document.getElementById("sessionTimer").textContent = formatTimer(state.elapsedSec);
+
+        const downKbps = 2200 + Math.random() * 14500;
+        const upKbps = 240 + Math.random() * 1600;
+        const dFmt = formatSpeed(downKbps);
+        const uFmt = formatSpeed(upKbps);
+
+        document.getElementById("downSpeedNum").textContent = dFmt.num;
+        document.getElementById("downSpeedUnit").textContent = dFmt.unit;
+        document.getElementById("upSpeedNum").textContent = uFmt.num;
+        document.getElementById("upSpeedUnit").textContent = uFmt.unit;
+
+        const addDownMB = downKbps / 1024 / 8;
+        const addUpMB = upKbps / 1024 / 8;
+        state.totalDownMB += addDownMB;
+        state.totalUpMB += addUpMB;
+        state.usedBytesMB = Math.min(state.quotaMB, state.usedBytesMB + addDownMB + addUpMB);
+
+        document.getElementById("usageUsedText").textContent = formatSizeMB(state.usedBytesMB);
+        document.getElementById("usageProgressBar").style.width = `${(state.usedBytesMB / state.quotaMB) * 100}%`;
+        document.getElementById("totalDownText").textContent = formatSizeMB(state.totalDownMB);
+        document.getElementById("totalUpText").textContent = formatSizeMB(state.totalUpMB);
+      }, 1000);
+    }
+
+    function stopSimulation() {
+      if (sessionInterval) {
+        clearInterval(sessionInterval);
+        sessionInterval = null;
+      }
+      document.getElementById("downSpeedNum").textContent = "0.0";
+      document.getElementById("downSpeedUnit").textContent = "KB/s";
+      document.getElementById("upSpeedNum").textContent = "0.0";
+      document.getElementById("upSpeedUnit").textContent = "KB/s";
+    }
+
+    function toggleConnection() {
+      clearTimeout(connectTimer);
+      if (isNative && window.Proxy505Bridge.toggleClash) {
+        if (state.status === "disconnected") {
+          state.status = "connecting";
+          renderDashboard();
+          renderMapOverlay();
+        }
+        window.Proxy505Bridge.toggleClash();
+        return;
+      }
+      if (state.status === "disconnected") {
+        if (!getSelectedKey()) {
+          openSheet("nodeSheet");
+          return;
+        }
+        state.status = "connecting";
+        renderDashboard();
+        renderMapOverlay();
+
+        connectTimer = setTimeout(() => {
+          state.status = "connected";
+          state.elapsedSec = 0;
+          runAllKeyPings();
+          renderDashboard();
+          renderKeyList();
+          renderMapOverlay();
+          runServiceLatencyTest();
+          startSimulation();
+        }, 780);
+      } else {
+        state.status = "disconnected";
+        state.elapsedSec = 0;
+        SERVICES.forEach(s => { state.servicePings[s.id] = null; });
+        stopSimulation();
+        renderDashboard();
+        renderMapOverlay();
+        renderServiceGrid();
+      }
+    }
+
+    // ---------- UI Rendering ----------
+    function applyLanguage() {
+      document.documentElement.lang = state.lang === "zh" ? "zh-CN" : "en";
+      document.title = t("appTitle");
+      document.getElementById("appTitle").textContent = t("appTitle");
+      document.getElementById("mapPingLabel").textContent = t("ping");
+      document.getElementById("usageLabel").textContent = t("usage");
+      document.getElementById("totalDownLabel").textContent = t("down");
+      document.getElementById("totalUpLabel").textContent = t("up");
+      document.getElementById("serviceLatencyTitle").textContent = t("serviceLatency");
+      document.getElementById("modeRuleBtn").textContent = t("rule");
+      document.getElementById("modeGlobalBtn").textContent = t("global");
+      document.getElementById("tunLabel").textContent = t("tunMode");
+
+      document.getElementById("settingsTitle").textContent = t("settings");
+      document.getElementById("navThemeTitle").textContent = t("theme");
+      document.getElementById("navThemeValue").textContent = t(state.theme);
+      document.getElementById("navLangTitle").textContent = t("language");
+      document.getElementById("navLangValue").textContent = state.lang === "zh" ? "中文" : "English";
+      document.getElementById("navKeyTitle").textContent = t("key");
+
+      document.getElementById("subThemeTitle").textContent = t("theme");
+      document.getElementById("themeLightBtn").textContent = t("light");
+      document.getElementById("themeDarkBtn").textContent = t("dark");
+      document.getElementById("themeSystemBtn").textContent = t("system");
+      document.getElementById("optAutoStartLabel").textContent = t("autoStart");
+      document.getElementById("optAllowLanLabel").textContent = t("allowLan");
+      document.getElementById("optIpv6Label").textContent = t("ipv6");
+
+      document.getElementById("subLangTitle").textContent = t("language");
+      document.getElementById("subKeyTitle").textContent = t("key");
+      document.getElementById("addKeySheetTitle").textContent = t("key");
+      document.getElementById("keyInputTitle").textContent = t("key");
+      document.getElementById("saveKeyBtn").textContent = t("add");
+      document.getElementById("sheetTitle").textContent = t("selectNode");
+
+      document.getElementById("langZhBtn").classList.toggle("active", state.lang === "zh");
+      document.getElementById("langEnBtn").classList.toggle("active", state.lang === "en");
+
+      renderDashboard();
+      renderServiceGrid();
+      renderKeyList();
+      renderMapOverlay();
+    }
+
+    function renderDashboard() {
+      document.getElementById("topStatusDot").className = `status-dot ${state.status}`;
+      document.getElementById("topNodeIcon").className.baseVal = `brand-node-icon ${state.status}`;
+      const stateEl = document.getElementById("connStateText");
+      stateEl.className = `conn-state ${state.status}`;
+      stateEl.textContent = t(state.status);
+      document.getElementById("powerStage").className = `power-stage ${state.status}`;
+      document.getElementById("powerBtn").className = `power-btn ${state.status}`;
+      document.getElementById("powerAura").className = `power-aura ${state.status}`;
+      document.getElementById("powerSpinner").className = `power-spinner ${state.status === "connecting" ? "active" : ""}`;
+      document.getElementById("sessionTimer").textContent = formatTimer(state.elapsedSec);
+
+      const activeKey = getSelectedKey();
+      const ping = (state.status === "connected" && activeKey) ? activeKey.ping : null;
+      document.getElementById("selectedNodeFlag").textContent = activeKey ? activeKey.flag : "🌐";
+      document.getElementById("selectedNodeName").textContent = activeKey ? activeKey.name : t("noKeySelected");
+
+      const nodePingBadge = document.getElementById("selectedNodePing");
+      nodePingBadge.textContent = pingText(ping);
+      nodePingBadge.className = `latency-badge ${pingClass(ping)}`;
+
+      const mapPingVal = document.getElementById("mapPingVal");
+      mapPingVal.textContent = pingText(ping);
+      mapPingVal.className = `ping-val ${ping === null ? "off" : (ping < 80 ? "" : (ping <= 180 ? "fair" : "bad"))}`;
+
+      document.getElementById("modeRuleBtn").classList.toggle("active", state.mode === "rule");
+      document.getElementById("modeGlobalBtn").classList.toggle("active", state.mode === "global");
+      document.getElementById("tunSwitch").setAttribute("aria-checked", String(state.tun));
+
+      document.getElementById("optAutoStart").setAttribute("aria-checked", String(state.autoStart));
+      document.getElementById("optAllowLan").setAttribute("aria-checked", String(state.allowLan));
+      document.getElementById("optIpv6").setAttribute("aria-checked", String(state.ipv6));
+    }
+
+    // ---------- Multi-level Navigation ----------
+    function openSettings() {
+      document.getElementById("dashboardView").classList.add("is-pushed");
+      const sv = document.getElementById("settingsView");
+      sv.classList.add("is-open");
+      sv.setAttribute("aria-hidden", "false");
+    }
+
+    function closeSettings() {
+      document.getElementById("dashboardView").classList.remove("is-pushed");
+      const sv = document.getElementById("settingsView");
+      sv.classList.remove("is-open");
+      sv.setAttribute("aria-hidden", "true");
+    }
+
+    function openSubView(id) {
+      document.getElementById("settingsView").classList.add("is-pushed");
+      const sub = document.getElementById(id);
+      sub.classList.add("is-open");
+      sub.setAttribute("aria-hidden", "false");
+    }
+
+    function closeSubView(id) {
+      document.getElementById("settingsView").classList.remove("is-pushed");
+      const sub = document.getElementById(id);
+      sub.classList.remove("is-open");
+      sub.setAttribute("aria-hidden", "true");
+    }
+
+    function openSheet(id) {
+      if (id === "nodeSheet") renderNodeList();
+      if (id === "addKeySheet") {
+        document.getElementById("keyInput").value = "";
+        updateAddKeyPreview("");
+        setTimeout(() => document.getElementById("keyInput").focus(), 160);
+      }
+      document.getElementById(id).classList.add("is-open");
+    }
+
+    function closeSheet(id) {
+      document.getElementById(id).classList.remove("is-open");
+    }
+
+    let pendingDecoded = null;
+    function updateAddKeyPreview(raw) {
+      const res = decodeBase64Flexible(raw);
+      const badge = document.getElementById("keyDecodeStatus");
+      const box = document.getElementById("keyDecodedBox");
+      const saveBtn = document.getElementById("saveKeyBtn");
+
+      if (res.status === null) {
+        badge.style.display = "none";
+        box.style.display = "none";
+        saveBtn.disabled = true;
+        pendingDecoded = null;
+      } else if (res.status === true) {
+        badge.textContent = t("valid");
+        badge.className = "latency-badge lat-good";
+        badge.style.display = "inline-flex";
+        box.textContent = res.value;
+        box.style.display = "block";
+        saveBtn.disabled = false;
+        pendingDecoded = { raw: raw.trim(), decoded: res.value };
+      } else {
+        badge.textContent = t("invalid");
+        badge.className = "latency-badge lat-bad";
+        badge.style.display = "inline-flex";
+        box.style.display = "none";
+        saveBtn.disabled = true;
+        pendingDecoded = null;
+      }
+    }
+
+    // ---------- Event Listeners ----------
+    document.getElementById("openSettingsBtn").addEventListener("click", openSettings);
+    document.getElementById("backToDashBtn").addEventListener("click", closeSettings);
+
+    document.getElementById("openThemeSubBtn").addEventListener("click", () => openSubView("subThemeView"));
+    document.getElementById("openLangSubBtn").addEventListener("click", () => openSubView("subLangView"));
+    document.getElementById("openKeySubBtn").addEventListener("click", () => openSubView("subKeyView"));
+
+    document.querySelectorAll("[data-back-sub]").forEach(btn => {
+      btn.addEventListener("click", () => closeSubView(btn.dataset.backSub));
+    });
+
+    document.getElementById("powerBtn").addEventListener("click", toggleConnection);
+    document.getElementById("nodePillBtn").addEventListener("click", () => openSheet("nodeSheet"));
+    document.getElementById("closeNodeSheetBtn").addEventListener("click", () => closeSheet("nodeSheet"));
+    document.getElementById("nodeSheet").addEventListener("click", (e) => {
+      if (e.target.id === "nodeSheet") closeSheet("nodeSheet");
+    });
+
+    document.getElementById("openAddKeyBtn").addEventListener("click", () => openSheet("addKeySheet"));
+    document.getElementById("closeAddKeySheetBtn").addEventListener("click", () => closeSheet("addKeySheet"));
+    document.getElementById("addKeySheet").addEventListener("click", (e) => {
+      if (e.target.id === "addKeySheet") closeSheet("addKeySheet");
+    });
+
+    document.getElementById("keyInput").addEventListener("input", (e) => updateAddKeyPreview(e.target.value));
+
+    document.getElementById("saveKeyBtn").addEventListener("click", () => {
+      if (!pendingDecoded) return;
+      const meta = deriveMetaFromDecoded(pendingDecoded.decoded, state.keys.length);
+      const newKey = {
+        id: `k-${Date.now()}`,
+        raw: pendingDecoded.raw,
+        decoded: pendingDecoded.decoded,
+        ...meta
+      };
+      state.keys.push(newKey);
+      if (!state.selectedKeyId) state.selectedKeyId = newKey.id;
+      persist();
+      closeSheet("addKeySheet");
+      renderKeyList();
+      renderDashboard();
+      renderMapOverlay();
+      if (isNative && window.Proxy505Bridge.importKeyUrl) {
+        window.Proxy505Bridge.importKeyUrl(newKey.name, newKey.decoded);
+      }
+      showToast(t("added"));
+    });
+
+    document.getElementById("refreshLatencyBtn").addEventListener("click", () => runServiceLatencyTest());
+
+    document.getElementById("modeRuleBtn").addEventListener("click", () => {
+      state.mode = "rule"; persist(); renderDashboard();
+      if (isNative && window.Proxy505Bridge.setMode) window.Proxy505Bridge.setMode("rule");
+    });
+    document.getElementById("modeGlobalBtn").addEventListener("click", () => {
+      state.mode = "global"; persist(); renderDashboard();
+      if (isNative && window.Proxy505Bridge.setMode) window.Proxy505Bridge.setMode("global");
+    });
+    document.getElementById("tunControl").addEventListener("click", () => {
+      state.tun = !state.tun; persist(); renderDashboard();
+    });
+
+    document.querySelectorAll("[data-theme-choice]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.theme = btn.dataset.themeChoice; persist(); applyTheme();
+      });
+    });
+
+    document.querySelectorAll("[data-lang]").forEach(btn => {
+      btn.addEventListener("click", () => {
+        state.lang = btn.dataset.lang; persist(); applyLanguage();
+      });
+    });
+
+    [["optAutoStart", "autoStart"], ["optAllowLan", "allowLan"], ["optIpv6", "ipv6"]].forEach(([id, prop]) => {
+      document.getElementById(id).addEventListener("click", () => {
+        state[prop] = !state[prop]; persist(); renderDashboard();
+      });
+    });
+
+
+    // ---------- Native ClashMetaForAndroid Bridge Hooks ----------
+    const isNative = !!(window.Proxy505Bridge);
+
+    window.__onNativeState = function(running, modeStr, profileName) {
+      if (typeof running === "boolean") {
+        if (running && state.status !== "connected") {
+          state.status = "connected";
+          renderDashboard();
+          renderMapOverlay();
+        } else if (!running && state.status === "connected") {
+          state.status = "disconnected";
+          state.elapsedSec = 0;
+          stopSimulation();
+          renderDashboard();
+          renderMapOverlay();
+        }
+      }
+      if (modeStr === "Rule" || modeStr === "rule") state.mode = "rule";
+      if (modeStr === "Global" || modeStr === "global") state.mode = "global";
+      if (profileName) {
+        const match = state.keys.find(k => k.name === profileName);
+        if (match) state.selectedKeyId = match.id;
+      }
+      renderDashboard();
+    };
+
+    window.__onNativeTraffic = function(upBytes, downBytes) {
+      if (state.status !== "connected") return;
+      const dFmt = formatSpeed((downBytes || 0) / 1024);
+      const uFmt = formatSpeed((upBytes || 0) / 1024);
+      document.getElementById("downSpeedNum").textContent = dFmt.num;
+      document.getElementById("downSpeedUnit").textContent = dFmt.unit;
+      document.getElementById("upSpeedNum").textContent = uFmt.num;
+      document.getElementById("upSpeedUnit").textContent = uFmt.unit;
+    };
+
+    window.__onNativeProfiles = function(arr) {
+      if (!Array.isArray(arr) || arr.length === 0) return;
+      arr.forEach(p => {
+        if (!state.keys.some(k => k.id === p.uuid)) {
+          const meta = deriveMetaFromDecoded(p.name || p.url || "", state.keys.length);
+          state.keys.push({
+            id: p.uuid,
+            raw: "",
+            decoded: p.url || p.name,
+            ...meta,
+            name: p.name || meta.name
+          });
+        }
+      });
+      if (!state.selectedKeyId && state.keys[0]) state.selectedKeyId = state.keys[0].id;
+      renderKeyList();
+      renderDashboard();
+      renderMapOverlay();
+    };
+
+    window.__onNativeToast = function(msg) {
+      if (msg) showToast(msg);
+    };
+
+    window.__handleBackPress = function() {
+      if (document.getElementById("addKeySheet")?.classList.contains("is-open")) {
+        closeSheet("addKeySheet");
+        return true;
+      }
+      if (document.getElementById("nodeSheet")?.classList.contains("is-open")) {
+        closeSheet("nodeSheet");
+        return true;
+      }
+      const openSub = document.querySelector(".view-sub.is-open");
+      if (openSub) {
+        closeSubView(openSub.id);
+        return true;
+      }
+      if (document.getElementById("settingsView")?.classList.contains("is-open")) {
+        closeSettings();
+        return true;
+      }
+      return false;
+    };
+
+    // ---------- Boot ----------
+    SERVICES.forEach(s => { state.servicePings[s.id] = null; });
+    applyTheme();
+    initWorldMap();
+    applyLanguage();
+  </script>
+</body>
+</html>
