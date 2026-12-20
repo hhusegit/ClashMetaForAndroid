@@ -131,7 +131,7 @@ class MainActivity : BaseActivity<MainDesign>() {
                 }
             }
             addJavascriptInterface(Proxy505Bridge(), "Proxy505Bridge")
-            loadUrl("file:///android_asset/www/index.html")
+            loadUrl("file:///android_asset/index.html")
         }
 
         ViewCompat.setOnApplyWindowInsetsListener(wv) { v, insets ->
